@@ -15,3 +15,40 @@ You should implement here:
 `TaskCreate` is also used by the AI agent tool: the data extracted by the
 LLM must pass through it before reaching the database.
 """
+
+from datetime import datetime
+from uuid import UUID
+
+from pydantic import BaseModel, ConfigDict, Field
+
+from app.models.task import TaskPriority, TaskStatus
+
+
+class TaskCreate(BaseModel):
+    title: str = Field(min_length=1, max_length=255)
+    description: str | None = None
+    status: TaskStatus = TaskStatus.PENDING
+    priority: TaskPriority = TaskPriority.MEDIUM
+    department: str = Field(min_length=1, max_length=100)
+
+
+class TaskUpdate(BaseModel):
+    title: str | None = Field(default=None, min_length=1, max_length=255)
+    description: str | None = None
+    status: TaskStatus | None = None
+    priority: TaskPriority | None = None
+    department: str | None = Field(default=None, min_length=1, max_length=100)
+
+
+class TaskResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: UUID
+    title: str
+    description: str | None
+    status: TaskStatus
+    priority: TaskPriority
+    department: str
+    user_id: UUID
+    created_at: datetime
+    updated_at: datetime
