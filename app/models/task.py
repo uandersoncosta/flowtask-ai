@@ -27,3 +27,81 @@ After creating the model, remember to:
        alembic revision --autogenerate -m "create users and tasks tables"
        alembic upgrade head
 """
+
+import uuid
+from datetime import datetime
+from enum import StrEnum
+
+from sqlalchemy import (
+    DateTime,
+    ForeignKey,
+    String,
+    Text,
+    func,
+)
+from sqlalchemy import (
+    Enum as SAEnum,
+)
+from sqlalchemy.orm import Mapped, mapped_column
+
+from app.models.base import Base
+
+
+class TaskStatus(StrEnum):
+    PENDING = "pending"
+    IN_PROGRESS = "in_progress"
+    COMPLETED = "completed"
+
+
+class TaskPriority(StrEnum):
+    LOW = "low"
+    MEDIUM = "medium"
+    HIGH = "high"
+    URGENT = "urgent"
+
+
+class Task(Base):
+    __tablename__ = "tasks"
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+
+    title: Mapped[str] = mapped_column(String(255), nullable=False)
+
+    description: Mapped[str | None] = mapped_column(Text, nullable=True)
+
+    status: Mapped[TaskStatus] = mapped_column(
+        SAEnum(
+            TaskStatus,
+            name="task_status",
+            values_callable=lambda enum_type: [item.value for item in enum_type],
+        ),
+        default=TaskStatus.PENDING,
+        nullable=False,
+    )
+
+    priority: Mapped[TaskPriority] = mapped_column(
+        SAEnum(
+            TaskPriority,
+            name="task_priority",
+            values_callable=lambda enum_type: [item.value for item in enum_type],
+        ),
+        default=TaskPriority.MEDIUM,
+        nullable=False,
+    )
+
+    department: Mapped[str] = mapped_column(String(100), nullable=False)
+
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        server_default=func.now(),
+        onupdate=func.now(),
+        nullable=False,
+    )
