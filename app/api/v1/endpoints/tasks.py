@@ -25,14 +25,19 @@ All routes must:
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Query, Response, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import get_current_user, get_db
 from app.models.task import TaskPriority, TaskStatus
 from app.models.user import User
+from app.schemas.assistance import TaskAssistance
 from app.schemas.task import TaskCreate, TaskResponse, TaskUpdate
 from app.services import task_service
+from app.services.task_assistant_service import (
+  TaskAssistantError,
+  assist_task,
+)
 
 router = APIRouter()
 
@@ -140,3 +145,27 @@ async def delete_task(
     )
 
     return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.post(
+    "/{task_id}/assist",
+    response_model=TaskAssistance
+)
+async def assist_with_task(
+    task_id: UUID,
+    db: T_DbSession,
+    current_user: T_CurrentUser
+) -> TaskAssistance:
+    """Generate an AI-powered execution plan for a task."""
+
+    try:
+        return await assist_task(
+            db=db,
+            user_id=current_user.id,
+            task_id=task_id,
+        )
+    except TaskAssistantError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail=str(exc),
+        ) from exc
