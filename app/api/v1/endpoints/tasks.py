@@ -22,6 +22,121 @@ All routes must:
 4. Keep the route thin: business logic goes in app/services/task_service.py.
 """
 
-from fastapi import APIRouter
+from typing import Annotated
+from uuid import UUID
+
+from fastapi import APIRouter, Depends, Query, Response, status
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.api.deps import get_current_user, get_db
+from app.models.task import TaskPriority, TaskStatus
+from app.models.user import User
+from app.schemas.task import TaskCreate, TaskResponse, TaskUpdate
+from app.services import task_service
 
 router = APIRouter()
+
+T_DbSession = Annotated[AsyncSession, Depends(get_db)]
+T_CurrentUser = Annotated[User, Depends(get_current_user)]
+
+
+@router.get(
+  "",
+  response_model=list[TaskResponse]
+)
+async def list_tasks(
+    db: T_DbSession,
+    current_user: T_CurrentUser,
+    task_status: Annotated[TaskStatus | None, Query(alias="status")] = None,
+    priority: TaskPriority | None = None,
+    skip: Annotated[int, Query(ge=0)] = 0,
+    limit: Annotated[int, Query(ge=1, le=100)] = 20
+) -> list[TaskResponse]:
+  tasks = await task_service.list_tasks(
+      db=db,
+      user_id=current_user.id,
+      task_status=task_status,
+      priority=priority,
+      skip=skip,
+      limit=limit
+  )
+
+  return [
+    TaskResponse.model_validate(task)
+    for task in tasks
+  ]
+
+
+@router.post(
+    "",
+    response_model=TaskResponse,
+    status_code=status.HTTP_201_CREATED
+)
+async def create_task(
+    task_data: TaskCreate,
+    db: T_DbSession,
+    current_user: T_CurrentUser
+) -> TaskResponse:
+    task = await task_service.create_task(
+        db=db,
+        user_id=current_user.id,
+        task_data=task_data
+    )
+
+    return TaskResponse.model_validate(task)
+
+
+@router.get(
+    "/{task_id}",
+    response_model=TaskResponse
+)
+async def get_task(
+    task_id: UUID,
+    db: T_DbSession,
+    current_user: T_CurrentUser
+) -> TaskResponse:
+    task = await task_service.get_task(
+        db=db,
+        user_id=current_user.id,
+        task_id=task_id
+    )
+
+    return TaskResponse.model_validate(task)
+
+
+@router.patch(
+    "/{task_id}",
+    response_model=TaskResponse
+)
+async def update_task(
+    task_id: UUID,
+    task_data: TaskUpdate,
+    db: T_DbSession,
+    current_user: T_CurrentUser
+) -> TaskResponse:
+    task = await task_service.update_task(
+        db=db,
+        user_id=current_user.id,
+        task_id=task_id,
+        task_data=task_data
+    )
+
+    return TaskResponse.model_validate(task)
+
+
+@router.delete(
+    "/{task_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+)
+async def delete_task(
+    task_id: UUID,
+    db: T_DbSession,
+    current_user: T_CurrentUser,
+) -> Response:
+    await task_service.delete_task(
+        db=db,
+        user_id=current_user.id,
+        task_id=task_id,
+    )
+
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
