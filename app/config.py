@@ -16,6 +16,9 @@ class Settings(BaseSettings):
     # Database
     DATABASE_URL: str = "postgresql+asyncpg://app:app@db:5432/desafio"
 
+    # Test Database
+    TEST_DATABASE_URL: str = ""
+
     # JWT
     JWT_SECRET_KEY: str = "dev-secret-key-not-for-production"
     JWT_ALGORITHM: str = "HS256"
