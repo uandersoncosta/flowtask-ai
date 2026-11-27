@@ -57,3 +57,55 @@ Docs:
 - https://ai.pydantic.dev/agents/#instructions
 - https://ai.pydantic.dev/dependencies/
 """
+
+from dataclasses import dataclass
+
+from pydantic_ai import Agent, RunContext
+
+from app.agent.prompts import TASK_ASSISTANT_PROMPT
+from app.config import settings
+from app.models.task import Task
+from app.schemas.assistance import TaskAssistance
+
+
+@dataclass
+class AssistantDeps:
+    task: Task
+    related_tasks: list[Task]
+
+
+task_assistant = Agent(
+    model=settings.LLM_MODEL,
+    deps_type=AssistantDeps,
+    output_type=TaskAssistance,
+    instructions=TASK_ASSISTANT_PROMPT
+)
+
+
+@task_assistant.instructions
+def task_context(ctx: RunContext[AssistantDeps]) -> str:
+    task = ctx.deps.task
+
+    related_context = "\n".join(
+        (
+            f"- Title: {related.title}; "
+            f"Priority: {related.priority.value}; "
+            f"Status: {related.status.value}"
+        )
+        for related in ctx.deps.related_tasks[:5]
+    )
+
+    if not related_context:
+        related_context = "No related open tasks were provided."
+
+    return (
+        f"Task title: {task.title}\n"
+        f"Description: {task.description or 'Not provided'}\n"
+        f"Priority: {task.priority.value}\n"
+        f"Status: {task.status.value}\n"
+        f"Department: {task.department or 'Not provided'}\n\n"
+        f"Related open tasks (maximum 5):\n{related_context}\n\n"
+        "Analyze only the information provided above. "
+        "If the description is missing or insufficient, "
+        "do not invent details. Include clarifying questions."
+    )
