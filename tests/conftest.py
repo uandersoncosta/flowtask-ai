@@ -95,3 +95,18 @@ def auth_headers(user: User) -> dict[str, str]:
     token = create_access_token(str(user.id))
 
     return {"Authorization": f"Bearer {token}"}
+
+
+@pytest.fixture
+async def other_user(db_session: AsyncSession) -> User:
+    test_user = User(
+        email=f"other-{uuid4()}@example.com",
+        full_name="Other User",
+        hashed_password=hash_password("password123"),
+    )
+
+    db_session.add(test_user)
+    await db_session.commit()
+    await db_session.refresh(test_user)
+
+    return test_user
