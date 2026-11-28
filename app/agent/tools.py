@@ -36,3 +36,47 @@ Example:
 
 Docs: https://ai.pydantic.dev/tools/
 """
+
+from typing import Any
+
+from pydantic_ai import RunContext
+
+from app.models.task import TaskPriority
+from app.schemas.task import TaskCreate
+from app.services import task_service
+
+
+async def create_task_tool(
+    ctx: RunContext[Any],
+    title: str,
+    priority: TaskPriority,
+    department: str,
+    description: str | None = None
+) -> dict[str, str]:
+    """Create a new task for the currently authenticated user.
+    
+    Returns:
+        A dictionary containing the created task ID and its details.
+    """
+    data = TaskCreate(
+        title=title,
+        priority=priority,
+        department=department,
+        description=description,
+    )
+
+    task = await task_service.create_task(
+        db=ctx.deps.db,
+        user_id=ctx.deps.user_id,
+        task_data=data
+    )
+
+    ctx.deps.created_task = task
+
+    return {
+        "task_id": str(task.id),
+        "title": task.title,
+        "priority": task.priority.value,
+        "department": task.department,
+        "status": task.status.value
+    }
