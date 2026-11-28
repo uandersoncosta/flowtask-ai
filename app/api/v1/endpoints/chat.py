@@ -24,6 +24,62 @@ Expected result: a new task (priority=urgent, department=Comercial) exists in
 the database for the CURRENT user, and the response explains what was done.
 """
 
-from fastapi import APIRouter
+import logging
+from typing import Annotated
+
+from fastapi import APIRouter, Depends, HTTPException, status
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.agent.agent import AgentDeps, agent
+from app.api.deps import get_current_user, get_db
+from app.models.user import User
+from app.schemas.chat import ChatRequest, ChatResponse
+from app.schemas.task import TaskResponse
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter()
+
+DbSession = Annotated[AsyncSession, Depends(get_db)]
+CurrentUser = Annotated[User, Depends(get_current_user)]
+
+
+@router.post("", response_model=ChatResponse)
+async def chat(
+  chat_request: ChatRequest,
+  db: DbSession,
+  current_user: CurrentUser
+) -> ChatResponse:
+  """Process a natural language message using the AI task agent."""
+  deps = AgentDeps(
+      db=db,
+      user_id=current_user.id
+  )
+
+  try:
+      result = await agent.run(
+          chat_request.message,
+          deps=deps
+      )
+
+      created_task = (
+          TaskResponse.model_validate(deps.created_task)
+          if deps.created_task is not None
+          else None
+      )
+
+      return ChatResponse(
+          reply=str(result.output),
+          created_task=created_task
+      )
+
+  except Exception as exc:
+      logger.exception(
+          "AI chat execution failed",
+          extra={"user_id": str(current_user.id)}
+      )
+
+      raise HTTPException(
+          status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+          detail="The AI assistant is temporarily unavailable."
+      ) from exc
