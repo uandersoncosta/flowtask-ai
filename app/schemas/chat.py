@@ -10,3 +10,16 @@ You should implement here:
 
 The frontend uses `created_task` to refresh the task list after a chat message.
 """
+
+from pydantic import BaseModel, Field
+
+from app.schemas.task import TaskResponse
+
+
+class ChatRequest(BaseModel):
+    message: str = Field(min_length=1, max_length=4000)
+
+
+class ChatResponse(BaseModel):
+    reply: str
+    created_task: TaskResponse | None = None
