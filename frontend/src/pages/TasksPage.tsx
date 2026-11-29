@@ -1,11 +1,14 @@
-import ChatPanel from '../components/ChatPanel'
-import TaskAssistantPanel from '../components/TaskAssistantPanel'
-import TaskForm from '../components/TaskForm'
-import TaskList from '../components/TaskList'
-import type { Task } from '../types'
+import { useCallback, useEffect, useState } from "react";
+import { listTasks } from "../api/tasks";
+import { ApiError } from "../api/client";
+import ChatPanel from "../components/ChatPanel";
+import TaskAssistantPanel from "../components/TaskAssistantPanel";
+import TaskForm from "../components/TaskForm";
+import TaskList from "../components/TaskList";
+import type { Task } from "../types";
 
 interface TasksPageProps {
-  onLogout: () => void
+  onLogout: () => void;
 }
 
 /**
@@ -21,27 +24,134 @@ interface TasksPageProps {
  * - If the API returns 401 (expired token), log the user out
  * - Keep the task selected for AI help in state and show TaskAssistantPanel
  */
+
 export default function TasksPage({ onLogout }: TasksPageProps) {
-  const tasks: Task[] = []
-  const assistedTask: Task | null = null
+  const [tasks, setTasks] = useState<Task[]>([]);
+  const [assistedTask, setAssistedTask] = useState<Task | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+
+    async function fetchInitialTasks() {
+      try {
+        const result = await listTasks();
+
+        if (!cancelled) {
+          setTasks(result);
+        }
+      } catch (err) {
+        if (cancelled) return;
+
+        if (err instanceof ApiError && err.status === 401) {
+          onLogout();
+          return;
+        }
+
+        setError("Não foi possível carregar suas tarefas. Tente novamente.");
+      } finally {
+        if (!cancelled) {
+          setLoading(false);
+        }
+      }
+    }
+
+    void fetchInitialTasks();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [onLogout]);
+
+  const loadTasks = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+
+    try {
+      const result = await listTasks();
+      setTasks(result);
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 401) {
+        onLogout();
+        return;
+      }
+
+      setError("Não foi possível carregar suas tarefas. Tente novamente.");
+    } finally {
+      setLoading(false);
+    }
+  }, [onLogout]);
+
+  function handleTaskCreated(task: Task) {
+    setTasks((current) => [task, ...current]);
+  }
+
+  function handleAssist(task: Task) {
+    setAssistedTask(task);
+  }
 
   return (
-    <main className="container">
-      <header className="row between">
-        <h1>Minhas tarefas</h1>
-        <button onClick={onLogout}>Sair</button>
+    <main className="container tasks-page">
+      <header className="app-header">
+        <div className="brand">
+          <div className="brand-icon" aria-hidden="true">
+            ✓
+          </div>
+
+          <div>
+            <h1>Minhas Tarefas</h1>
+            <p className="muted">Gestão ágil com inteligência integrada</p>
+          </div>
+        </div>
+
+        <div className="header-actions">
+          <button className="button-secondary" type="button" onClick={onLogout}>
+            Sair
+          </button>
+        </div>
       </header>
 
-      <div className="grid">
-        <section className="stack">
-          <TaskForm onCreated={() => {}} />
-          <TaskList tasks={tasks} onChanged={() => {}} onAssist={() => {}} />
-        </section>
+      <section className="top-grid">
+        <TaskForm onCreated={handleTaskCreated} />
+        <ChatPanel onTaskCreated={handleTaskCreated} />
+      </section>
 
-        <ChatPanel onTaskCreated={() => {}} />
-      </div>
+      <section className="card task-list-section">
+        <div className="section-heading">
+          <h2>Tarefas</h2>
+          <span className="muted">Fluxo operacional consolidado</span>
+        </div>
 
-      {assistedTask && <TaskAssistantPanel task={assistedTask} onClose={() => {}} />}
+        {loading ? (
+          <p className="muted" role="status">
+            Carregando tarefas...
+          </p>
+        ) : error ? (
+          <div>
+            <p role="alert" className="error">
+              {error}
+            </p>
+
+            <button type="button" onClick={() => void loadTasks()}>
+              Tentar novamente
+            </button>
+          </div>
+        ) : (
+          <TaskList
+            tasks={tasks}
+            onChanged={() => void loadTasks()}
+            onAssist={handleAssist}
+          />
+        )}
+      </section>
+
+      {assistedTask && (
+        <TaskAssistantPanel
+          task={assistedTask}
+          onClose={() => setAssistedTask(null)}
+        />
+      )}
     </main>
-  )
+  );
 }
