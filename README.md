@@ -148,52 +148,55 @@ npm run dev
 
 ```
 app/
-├── main.py                  # Entrypoint FastAPI (TODO: CORS e logging)
-├── config.py                # ✅ Configurações (pydantic-settings)
+├── main.py                         # Entrypoint FastAPI, CORS, logging e ciclo de vida
+├── config.py                       # Configurações com pydantic-settings
 ├── api/
-│   ├── deps.py              # ✅ get_db · TODO: get_current_user
+│   ├── deps.py                     # Dependências: banco de dados e autenticação
 │   └── v1/
-│       ├── router.py        # ✅ Agregador de rotas
-│       └── endpoints/       # TODO: auth, tasks, chat
+│       ├── router.py               # Agregador de rotas
+│       └── endpoints/
+│           ├── auth.py             # Autenticação e gerenciamento de usuários
+│           ├── tasks.py            # CRUD de tarefas e avaliação com IA
+│           └── chat.py             # Endpoint de conversação com o agente
 ├── core/
-│   ├── database.py          # ✅ AsyncEngine e session factory
-│   ├── security.py          # ✅ JWT e hash de senha
-│   └── logging.py           # TODO: logs estruturados
-├── models/                  # ✅ User · TODO: Task
-├── schemas/                 # TODO: schemas Pydantic
-├── repositories/            # TODO: acesso a dados
-├── services/                # TODO: regras de negócio
-└── agent/                   # TODO: agente do chat, assistente de tarefas, tools e prompts
+│   ├── database.py                 # AsyncEngine e session factory
+│   ├── security.py                 # JWT e hash de senhas
+│   ├── logging.py                  # Logging estruturado
+│   └── redis.py                    # Gerenciamento da conexão Redis
+├── models/                         # Modelos SQLAlchemy: User e Task
+├── schemas/                        # Schemas Pydantic para validação e respostas
+├── repositories/                   # Acesso e persistência de dados
+├── services/
+│   ├── audit_service.py            # Registro de eventos de auditoria
+│   ├── task_service.py             # Regras de negócio das tarefas
+│   ├── task_cache_service.py       # Cache Redis das listagens de tarefas
+│   └── task_assistant_service.py   # Avaliação de tarefas com IA e cache Redis
+└── agent/
+    ├── task_assistant.py           # Assistente de avaliação de tarefas
+    ├── tools.py                    # Ferramentas disponíveis para o agente
+    └── ...                         # Agente de chat, dependências e prompts
+
 frontend/
 └── src/
-    ├── api/                 # ✅ client.ts · TODO: auth, tasks, chat
-    ├── pages/               # Login e Tarefas
-    ├── components/          # TaskForm, TaskList, ChatPanel, TaskAssistantPanel
-    └── types.ts             # Tipos espelhando os schemas da API
-tests/                       # ✅ conftest + exemplo · TODO: demais testes
-seed/                        # TODO: dados iniciais
+    ├── api/                        # Comunicação com a API (auth, tasks e chat)
+    ├── pages/                      # Páginas de Login e Tarefas
+    ├── components/
+    │   ├── TaskForm                # Formulário de tarefas
+    │   ├── TaskList                # Listagem de tarefas
+    │   ├── ChatPanel               # Interface de conversação com IA
+    │   └── TaskAssistantPanel      # Painel de avaliação de tarefas
+    └── types.ts                    # Tipos TypeScript correspondentes aos schemas
+
+tests/
+├── conftest.py                     # Fixtures e configuração dos testes
+├── test_audit.py                   # Testes de auditoria
+├── test_task_cache.py              # Testes do cache de tarefas
+├── test_task_assistant_cache.py    # Testes do cache das avaliações com IA
+└── ...                             # Demais testes automatizados
+
+seed/                               # Dados iniciais para desenvolvimento
+
+docker-compose.yml                  # Orquestração dos serviços
+requirements.txt                    # Dependências do backend
+requirements-dev.txt                # Dependências de desenvolvimento                       
 ```
-
-## Entrega
-
-1. Crie um repositório **público** no GitHub a partir deste projeto.
-2. Atualize este README com:
-   - as **credenciais do seed**;
-   - as **respostas do questionário**;
-   - as decisões que você tomou e o que ficou de fora (se for o caso).
-3. Envie o link do repositório.
-
-### Checklist
-
-- [ ] Autenticação JWT (register, login, me)
-- [ ] CRUD de tarefas com isolamento por usuário
-- [ ] Migration Alembic
-- [ ] Agente PydanticAI com a tool `create_task`
-- [ ] Assistente de tarefas com saída estruturada e contexto explicado no README
-- [ ] Frontend: login, lista, criação, ações, chat e ajuda da IA
-- [ ] Testes automatizados (incluindo chat e assistente com `TestModel`)
-- [ ] Logs estruturados
-- [ ] Seed com credenciais documentadas
-- [ ] Questionário respondido
-
-Boa sorte! 🚀
