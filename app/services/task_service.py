@@ -24,18 +24,25 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.models.task import Task, TaskPriority, TaskStatus
 from app.repositories import task_repository
 from app.schemas.task import TaskCreate, TaskUpdate
+from app.services import task_cache_service
 
 
 async def create_task(
     db: AsyncSession,
     user_id: UUID,
-    task_data: TaskCreate
+    task_data: TaskCreate,
 ) -> Task:
+    """Create a task and invalidate the user's cache."""
     task = Task(
         **task_data.model_dump(),
-        user_id=user_id
+        user_id=user_id,
     )
-    return await task_repository.create(db, task)
+
+    created_task = await task_repository.create(db, task)
+
+    await task_cache_service.invalidate_user_tasks(user_id)
+
+    return created_task
 
 
 async def list_tasks(
@@ -44,9 +51,21 @@ async def list_tasks(
     task_status: TaskStatus | None = None,
     priority: TaskPriority | None = None,
     skip: int = 0,
-    limit: int = 20
+    limit: int = 20,
 ) -> list[Task]:
-    return await task_repository.list_by_user(
+    """List tasks using Redis cache when available."""
+    cached_tasks = await task_cache_service.get_cached_tasks(
+        user_id=user_id,
+        task_status=task_status,
+        priority=priority,
+        skip=skip,
+        limit=limit,
+    )
+
+    if cached_tasks is not None:
+        return cached_tasks
+
+    tasks = await task_repository.list_by_user(
         db=db,
         user_id=user_id,
         status=task_status,
@@ -55,22 +74,34 @@ async def list_tasks(
         limit=limit,
     )
 
+    await task_cache_service.set_cached_tasks(
+        user_id=user_id,
+        tasks=tasks,
+        task_status=task_status,
+        priority=priority,
+        skip=skip,
+        limit=limit,
+    )
+
+    return tasks
+
 
 async def get_task(
     db: AsyncSession,
     user_id: UUID,
-    task_id: UUID
+    task_id: UUID,
 ) -> Task:
+    """Get a task belonging to the specified user."""
     task = await task_repository.get_by_id(
         db=db,
         user_id=user_id,
-        task_id=task_id
+        task_id=task_id,
     )
 
     if task is None:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
-            detail="Task not found"
+            detail="Task not found",
         )
 
     return task
@@ -80,23 +111,32 @@ async def update_task(
     db: AsyncSession,
     user_id: UUID,
     task_id: UUID,
-    task_data: TaskUpdate
+    task_data: TaskUpdate,
 ) -> Task:
+    """Update a task and invalidate the user's cache."""
     task = await get_task(db, user_id, task_id)
 
     update_data = task_data.model_dump(exclude_unset=True)
 
-    return await task_repository.update(
+    updated_task = await task_repository.update(
         db=db,
         task=task,
-        data=update_data
+        data=update_data,
     )
+
+    await task_cache_service.invalidate_user_tasks(user_id)
+
+    return updated_task
 
 
 async def delete_task(
     db: AsyncSession,
     user_id: UUID,
-    task_id: UUID
+    task_id: UUID,
 ) -> None:
+    """Delete a task and invalidate the user's cache."""
     task = await get_task(db, user_id, task_id)
+
     await task_repository.delete(db, task)
+
+    await task_cache_service.invalidate_user_tasks(user_id)
