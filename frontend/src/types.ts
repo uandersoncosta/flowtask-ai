@@ -1,22 +1,21 @@
 // Types mirroring the backend Pydantic schemas.
 // Keep them in sync with app/schemas/*.py (adjust if your API differs).
 
-
 // Types mirroring the backend Pydantic schemas.
 
-export type TaskStatus = 'pending' | 'in_progress' | 'completed'
-export type TaskPriority = 'low' | 'medium' | 'high' | 'urgent'
+export type TaskStatus = "pending" | "in_progress" | "completed";
+export type TaskPriority = "low" | "medium" | "high" | "urgent";
 
 export interface Task {
-  id: string
-  title: string
-  description: string | null
-  status: TaskStatus
-  priority: TaskPriority
-  department: string
-  user_id: string
-  created_at: string
-  updated_at: string
+  id: string;
+  title: string;
+  description: string | null;
+  status: TaskStatus;
+  priority: TaskPriority;
+  department: string;
+  user_id: string;
+  created_at: string;
+  updated_at: string;
 }
 
 export interface User {
@@ -27,32 +26,34 @@ export interface User {
 }
 
 export interface TaskCreate {
-  title: string
-  description?: string | null
-  status?: TaskStatus
-  priority?: TaskPriority
-  department: string
+  title: string;
+  description?: string | null;
+  status?: TaskStatus;
+  priority?: TaskPriority;
+  department: string;
 }
 
-export type TaskUpdate = Partial<TaskCreate>
+export type TaskUpdate = Partial<TaskCreate>;
+export type AgentMessage = Record<string, unknown>;
 
 export interface ChatResponse {
-  reply: string
-  created_task: Task | null
+  reply: string;
+  created_task: Task | null;
+  message_history: AgentMessage[];
 }
 
 export interface TokenResponse {
-  access_token: string
-  token_type: string
+  access_token: string;
+  token_type: string;
 }
 
 export interface TaskAssistance {
-  summary: string
-  complexity: 'low' | 'medium' | 'high'
-  estimated_hours: number
-  suggested_priority: TaskPriority
-  priority_reason: string
-  steps: string[]
-  risks: string[]
-  clarifying_questions: string[]
+  summary: string;
+  complexity: "low" | "medium" | "high";
+  estimated_hours: number;
+  suggested_priority: TaskPriority;
+  priority_reason: string;
+  steps: string[];
+  risks: string[];
+  clarifying_questions: string[];
 }
