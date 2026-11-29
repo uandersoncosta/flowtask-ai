@@ -28,6 +28,7 @@ import logging
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, status
+from pydantic_ai.messages import ModelMessagesTypeAdapter
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.agent.agent import AgentDeps, agent
@@ -46,40 +47,52 @@ CurrentUser = Annotated[User, Depends(get_current_user)]
 
 @router.post("", response_model=ChatResponse)
 async def chat(
-  chat_request: ChatRequest,
-  db: DbSession,
-  current_user: CurrentUser
+    chat_request: ChatRequest,
+    db: DbSession,
+    current_user: CurrentUser,
 ) -> ChatResponse:
-  """Process a natural language message using the AI task agent."""
-  deps = AgentDeps(
-      db=db,
-      user_id=current_user.id
-  )
+    """Process a natural language message using the AI task agent."""
 
-  try:
-      result = await agent.run(
-          chat_request.message,
-          deps=deps
-      )
+    deps = AgentDeps(
+        db=db,
+        user_id=current_user.id,
+    )
 
-      created_task = (
-          TaskResponse.model_validate(deps.created_task)
-          if deps.created_task is not None
-          else None
-      )
+    try:
+        message_history = ModelMessagesTypeAdapter.validate_python(
+            chat_request.message_history
+        )
 
-      return ChatResponse(
-          reply=str(result.output),
-          created_task=created_task
-      )
+        result = await agent.run(
+            chat_request.message,
+            deps=deps,
+            message_history=message_history,
+        )
 
-  except Exception as exc:
-      logger.exception(
-          "AI chat execution failed",
-          extra={"user_id": str(current_user.id)}
-      )
+        created_task = (
+            TaskResponse.model_validate(deps.created_task)
+            if deps.created_task is not None
+            else None
+        )
 
-      raise HTTPException(
-          status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-          detail="The AI assistant is temporarily unavailable."
-      ) from exc
+        updated_history = ModelMessagesTypeAdapter.dump_python(
+            result.all_messages(),
+            mode="json",
+        )
+
+        return ChatResponse(
+            reply=str(result.output),
+            created_task=created_task,
+            message_history=updated_history,
+        )
+
+    except Exception as exc:
+        logger.exception(
+            "AI chat execution failed",
+            extra={"user_id": str(current_user.id)},
+        )
+
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="The AI assistant is temporarily unavailable.",
+        ) from exc
