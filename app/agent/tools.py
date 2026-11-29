@@ -54,7 +54,7 @@ async def create_task_tool(
     description: str | None = None
 ) -> dict[str, str]:
     """Create a new task for the currently authenticated user.
-    
+
     Returns:
         A dictionary containing the created task ID and its details.
     """
