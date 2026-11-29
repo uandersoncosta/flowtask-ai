@@ -9,6 +9,7 @@
  */
 
 import { apiFetch, tokenStorage } from "./client";
+import type { User } from "../types";
 
 interface TokenResponse {
   access_token: string;
@@ -29,6 +30,10 @@ export async function login(email: string, password: string): Promise<void> {
   tokenStorage.set(response.access_token);
 }
 
+export async function getCurrentUser(): Promise<User> {
+  return apiFetch<User>("/v1/auth/me");
+}
+
 export function logout(): void {
   tokenStorage.clear();
 }
@@ -36,4 +41,3 @@ export function logout(): void {
 export function isAuthenticated(): boolean {
   return tokenStorage.get() !== null;
 }
-
