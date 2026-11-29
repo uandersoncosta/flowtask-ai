@@ -19,6 +19,13 @@ export interface Task {
   updated_at: string
 }
 
+export interface User {
+  id: string;
+  email: string;
+  full_name: string;
+  created_at: string;
+}
+
 export interface TaskCreate {
   title: string
   description?: string | null
