@@ -1,5 +1,3 @@
-import { tokenStorage } from './client'
-
 /**
  * TODO: call POST /v1/auth/login with apiFetch<TokenResponse>() and save
  * the token with tokenStorage.set(access_token).
@@ -9,16 +7,33 @@ import { tokenStorage } from './client'
  * If it uses a JSON body, send:
  *   body: JSON.stringify({ email, password })
  */
+
+import { apiFetch, tokenStorage } from "./client";
+
+interface TokenResponse {
+  access_token: string;
+  token_type: string;
+}
+
 export async function login(email: string, password: string): Promise<void> {
-  void email
-  void password
-  throw new Error('login() not implemented yet')
+  const formData = new URLSearchParams({
+    username: email,
+    password,
+  });
+
+  const response = await apiFetch<TokenResponse>("/v1/auth/login", {
+    method: "POST",
+    body: formData,
+  });
+
+  tokenStorage.set(response.access_token);
 }
 
 export function logout(): void {
-  tokenStorage.clear()
+  tokenStorage.clear();
 }
 
 export function isAuthenticated(): boolean {
-  return tokenStorage.get() !== null
+  return tokenStorage.get() !== null;
 }
+
