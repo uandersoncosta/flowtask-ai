@@ -26,19 +26,74 @@ import logging
 from time import perf_counter
 from uuid import UUID
 
+from redis.exceptions import RedisError
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.agent.task_assistant import AssistantDeps, task_assistant
+from app.core.redis import get_redis
 from app.models.task import Task, TaskStatus
 from app.schemas.assistance import TaskAssistance
 from app.services import task_service
 
 logger = logging.getLogger(__name__)
 
+CACHE_TTL_SECONDS = 300
+CACHE_KEY_PREFIX = "tasks:assistance:"
+
 
 class TaskAssistantError(Exception):
     """Raised when the task assistant cannot generate a valid response."""
+
+
+def _get_cache_key(user_id: UUID, task: Task) -> str:
+    """Build a cache key based on user, task, and its update timestamp."""
+    return (
+        f"{CACHE_KEY_PREFIX}{user_id}:{task.id}:"
+        f"{task.updated_at.isoformat()}"
+    )
+
+
+async def _get_cached_assistance(
+    cache_key: str
+) -> TaskAssistance | None:
+    """Retrieve a cached task evaluation from Redis."""
+    redis = get_redis()
+
+    if redis is None:
+        return None
+
+    try:
+        cached_data = await redis.get(cache_key)
+
+        if cached_data is None:
+            return None
+
+        return TaskAssistance.model_validate_json(cached_data)
+
+    except (RedisError, ValueError, TypeError):
+        logger.warning("Could not retrieve cached task assistance.")
+        return None
+
+
+async def _set_cached_assistance(
+    cache_key: str,
+    assistance: TaskAssistance
+) -> None:
+    """Store a task evaluation in Redis."""
+    redis = get_redis()
+
+    if redis is None:
+        return
+
+    try:
+        await redis.set(
+            cache_key,
+            assistance.model_dump_json(),
+            ex=CACHE_TTL_SECONDS,
+        )
+    except (RedisError, ValueError, TypeError):
+        logger.warning("Could not cache task assistance.")
 
 
 async def assist_task(
@@ -46,10 +101,23 @@ async def assist_task(
     user_id: UUID,
     task_id: UUID
 ) -> TaskAssistance:
-    # Load the task, ensuring it belongs to the authenticated user.
+    """Evaluate a task, using Redis to avoid repeated LLM calls."""
     task = await task_service.get_task(db, user_id, task_id)
 
-    # Find up to five open tasks from the same user and department.
+    cache_key = _get_cache_key(user_id, task)
+
+    cached_assistance = await _get_cached_assistance(cache_key)
+
+    if cached_assistance is not None:
+        logger.info(
+            "Task assistance cache hit",
+            extra={
+                "task_id": str(task_id),
+                "cache_hit": True,
+            },
+        )
+        return cached_assistance
+
     query = (
         select(Task)
         .where(
@@ -65,7 +133,6 @@ async def assist_task(
     result = await db.execute(query)
     related_tasks = list(result.scalars().all())
 
-    # Run the AI agent and measure execution time.
     start_time = perf_counter()
 
     try:
@@ -78,6 +145,9 @@ async def assist_task(
         )
 
         duration = perf_counter() - start_time
+        assistance = response.output
+
+        await _set_cached_assistance(cache_key, assistance)
 
         logger.info(
             "Task assistance completed",
@@ -85,10 +155,11 @@ async def assist_task(
                 "task_id": str(task_id),
                 "duration_seconds": round(duration, 3),
                 "success": True,
+                "cache_hit": False,
             },
         )
 
-        return response.output
+        return assistance
 
     except Exception as exc:
         duration = perf_counter() - start_time
