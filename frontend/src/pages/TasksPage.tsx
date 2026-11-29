@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useState } from "react";
+import { getCurrentUser } from "../api/auth";
 import { listTasks } from "../api/tasks";
 import { ApiError } from "../api/client";
 import ChatPanel from "../components/ChatPanel";
 import TaskAssistantPanel from "../components/TaskAssistantPanel";
 import TaskForm from "../components/TaskForm";
 import TaskList from "../components/TaskList";
-import type { Task } from "../types";
+import type { Task, User } from "../types";
 
 interface TasksPageProps {
   onLogout: () => void;
@@ -27,6 +28,7 @@ interface TasksPageProps {
 
 export default function TasksPage({ onLogout }: TasksPageProps) {
   const [tasks, setTasks] = useState<Task[]>([]);
+  const [currentUser, setCurrentUser] = useState<User | null>(null);
   const [assistedTask, setAssistedTask] = useState<Task | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -58,6 +60,32 @@ export default function TasksPage({ onLogout }: TasksPageProps) {
     }
 
     void fetchInitialTasks();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [onLogout]);
+
+  useEffect(() => {
+    let cancelled = false;
+
+    async function fetchUser() {
+      try {
+        const user = await getCurrentUser();
+
+        if (!cancelled) {
+          setCurrentUser(user);
+        }
+      } catch (err) {
+        if (cancelled) return;
+
+        if (err instanceof ApiError && err.status === 401) {
+          onLogout();
+        }
+      }
+    }
+
+    void fetchUser();
 
     return () => {
       cancelled = true;
@@ -106,6 +134,10 @@ export default function TasksPage({ onLogout }: TasksPageProps) {
         </div>
 
         <div className="header-actions">
+          {currentUser && (
+            <span className="user-name">{currentUser.full_name}</span>
+          )}
+
           <button className="button-secondary" type="button" onClick={onLogout}>
             Sair
           </button>
