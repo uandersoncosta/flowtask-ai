@@ -53,7 +53,7 @@ from pydantic_ai import Agent
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.agent.prompts import SYSTEM_PROMPT
-from app.agent.tools import create_task_tool
+from app.agent.tools import create_task_tool, list_tasks_tool
 from app.config import settings
 from app.models.task import Task
 
@@ -71,5 +71,5 @@ agent = Agent(
     model=settings.LLM_MODEL,
     deps_type=AgentDeps,
     instructions=SYSTEM_PROMPT,
-    tools=[create_task_tool],
+    tools=[create_task_tool, list_tasks_tool],
 )
