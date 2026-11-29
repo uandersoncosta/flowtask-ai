@@ -40,7 +40,7 @@ async def test_chat_creates_task(
     db_session: AsyncSession,
     user: User,
 ) -> None:
-    with agent.override(model=TestModel(call_tools="all")):
+    with agent.override(model=TestModel(call_tools=["create_task_tool"])):
         response = await async_client.post(
             "/v1/chat",
             headers=auth_headers,
