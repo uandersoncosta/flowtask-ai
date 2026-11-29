@@ -41,7 +41,7 @@ from typing import Any
 
 from pydantic_ai import RunContext
 
-from app.models.task import TaskPriority
+from app.models.task import TaskPriority, TaskStatus
 from app.schemas.task import TaskCreate
 from app.services import task_service
 
@@ -80,3 +80,33 @@ async def create_task_tool(
         "department": task.department,
         "status": task.status.value
     }
+
+
+async def list_tasks_tool(
+    ctx: RunContext[Any],
+    status: TaskStatus | None = None,
+    priority: TaskPriority | None = None,
+) -> list[dict[str, str]]:
+    """List tasks belonging to the current user.
+
+    Optional filters can be used to search by status or priority.
+    Never returns tasks belonging to other users.
+    """
+    tasks = await task_service.list_tasks(
+        db=ctx.deps.db,
+        user_id=ctx.deps.user_id,
+        task_status=status,
+        priority=priority,
+    )
+
+    return [
+        {
+            "task_id": str(task.id),
+            "title": task.title,
+            "status": task.status.value,
+            "priority": task.priority.value,
+            "department": task.department,
+        }
+        for task in tasks
+    ]
+
