@@ -1,4 +1,4 @@
-import type { Task } from "../types";
+import type { Task, AgentMessage } from "../types";
 import { useState, type FormEvent } from "react";
 import { sendChatMessage } from "../api/chat";
 
@@ -26,6 +26,7 @@ function cleanMessage(content: string): string {
 
 export default function ChatPanel({ onTaskCreated }: ChatPanelProps) {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [messageHistory, setMessageHistory] = useState<AgentMessage[]>([]);
   const [input, setInput] = useState("");
   const [loading, setLoading] = useState(false);
 
@@ -41,7 +42,9 @@ export default function ChatPanel({ onTaskCreated }: ChatPanelProps) {
     setLoading(true);
 
     try {
-      const response = await sendChatMessage(message);
+      const response = await sendChatMessage(message, messageHistory);
+
+      setMessageHistory(response.message_history);
 
       setMessages((current) => [
         ...current,
