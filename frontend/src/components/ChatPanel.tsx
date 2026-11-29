@@ -11,6 +11,10 @@ interface ChatMessage {
   content: string;
 }
 
+function cleanMessage(content: string): string {
+  return content.replace(/\\?\*\\?\*/g, "");
+}
+
 /**
  * TODO: chat with the AI agent.
  * - Keep the conversation history in state (user messages + agent replies)
@@ -103,7 +107,7 @@ export default function ChatPanel({ onTaskCreated }: ChatPanelProps) {
             <strong>
               {message.role === "user" ? "Você" : "Assistente IA"}
             </strong>
-            <p>{message.content}</p>
+            <p>{cleanMessage(message.content)}</p>
           </div>
         ))}
 
