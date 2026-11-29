@@ -25,7 +25,15 @@ All routes must:
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
+from fastapi import (
+  APIRouter,
+  BackgroundTasks,
+  Depends,
+  HTTPException,
+  Query,
+  Response,
+  status,
+)
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import get_current_user, get_db
@@ -33,7 +41,7 @@ from app.models.task import TaskPriority, TaskStatus
 from app.models.user import User
 from app.schemas.assistance import TaskAssistance
 from app.schemas.task import TaskCreate, TaskResponse, TaskUpdate
-from app.services import task_service
+from app.services import audit_service, task_service
 from app.services.task_assistant_service import (
   TaskAssistantError,
   assist_task,
@@ -75,17 +83,27 @@ async def list_tasks(
 @router.post(
     "",
     response_model=TaskResponse,
-    status_code=status.HTTP_201_CREATED
+    status_code=status.HTTP_201_CREATED,
 )
 async def create_task(
     task_data: TaskCreate,
+    background_tasks: BackgroundTasks,
     db: T_DbSession,
-    current_user: T_CurrentUser
+    current_user: T_CurrentUser,
 ) -> TaskResponse:
+    """Create a task and register its audit event in the background."""
+
     task = await task_service.create_task(
         db=db,
         user_id=current_user.id,
-        task_data=task_data
+        task_data=task_data,
+    )
+
+    background_tasks.add_task(
+        audit_service.log_task_created,
+        task_id=task.id,
+        user_id=current_user.id,
+        task_title=task.title,
     )
 
     return TaskResponse.model_validate(task)
