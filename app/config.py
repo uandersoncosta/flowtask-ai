@@ -16,6 +16,9 @@ class Settings(BaseSettings):
     # Database
     DATABASE_URL: str = "postgresql+asyncpg://app:app@db:5432/desafio"
 
+    # Redis
+    REDIS_URL: str = "redis://redis:6379/0"
+
     # Test Database
     TEST_DATABASE_URL: str = ""
 
